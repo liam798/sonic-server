@@ -36,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +128,19 @@ public class TransportServer {
                 }
                 BytesTool.agentSessionMap.put(jsonMsg.getInteger("agentId"), session);
                 jsonMsg.remove("msg");
+                // 使用 WebSocket 连接的远程地址作为 Agent host，避免配置错误导致前端无法连接
+                try {
+                    InetSocketAddress remoteAddr = session.getRemoteAddress();
+                    if (remoteAddr != null && remoteAddr.getAddress() != null) {
+                        String realHost = remoteAddr.getAddress().getHostAddress();
+                        if (realHost != null && !realHost.startsWith("127.") && !realHost.equals("::1") && !realHost.equals("0:0:0:0:0:0:0:1")) {
+                            jsonMsg.put("host", realHost);
+                            log.info("Agent host updated from connection: {}", realHost);
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("Failed to get agent remote address, using agent-reported host: {}", e.getMessage());
+                }
                 agentsService.saveAgents(jsonMsg);
             }
             break;
